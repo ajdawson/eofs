@@ -748,7 +748,7 @@ class Eof:
                              'locations at different times')
         if has_dask:
             nonMissingIndex = dask.array.where(
-                np.logical_not(np.isnan(self._data[0]))
+                np.logical_not(np.isnan(field_flat[0]))
             )[0]
         else:
             nonMissingIndex = np.where(np.logical_not(np.isnan(field_flat[0])))[0]

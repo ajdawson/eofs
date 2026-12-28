@@ -95,6 +95,16 @@ class TestErroHandlersStandard(ErrorHandlersTest):
     interface = 'standard'
     weights = 'equal'
 
+    def test_projectField_extra_missing_location(self):
+        # projecting a field with a location that is missing at all times, but
+        # is not missing in the input data set
+        solution = reference_solution(self.interface, self.weights)
+        data = solution['sst']
+        valid = np.argwhere(~np.ma.getmaskarray(data)[0])[0]
+        data[(slice(None),) + tuple(valid)] = np.ma.masked
+        with pytest.raises(ValueError):
+            pcs = self.solver.projectField(data)
+
 
 # ----------------------------------------------------------------------------
 # Error Handler tests for the iris interface
