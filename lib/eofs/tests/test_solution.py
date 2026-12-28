@@ -313,6 +313,37 @@ class TestStandardDask(StandardSolutionTest):
 # Tests for the xarray interface
 
 
+@pytest.mark.parametrize('method', ('eofs', 'eofsAsCovariance',
+                                    'eofsAsCorrelation'))
+def test_xarray_input_mode_dimension(method):
+    xr = pytest.importorskip('xarray')
+    data = xr.DataArray(np.random.RandomState(0).randn(8, 4),
+                        coords=[('time', range(8)), ('mode', [1, 3, 5, 9])])
+    solver = eofs.xarray.Eof(data)
+    result = getattr(solver, method)(neofs=2)
+    assert result.dims == ('mode_1', 'mode')
+    xr.testing.assert_identical(result[0].coords['mode'].reset_coords(
+        drop=True), data.coords['mode'])
+    expected = getattr(eofs.standard.Eof(data.values), method)(neofs=2)
+    np.testing.assert_allclose(result[0].values, expected[0])
+    assert solver.pcs(npcs=2).dims == ('time', 'mode_1')
+    assert solver.eigenvalues(neigs=2).dims == ('mode_1',)
+    assert solver.projectField(data, neofs=2).dims == ('time', 'mode_1')
+
+
+def test_xarray_mode_coordinate_collision():
+    xr = pytest.importorskip('xarray')
+    data = xr.DataArray(np.random.RandomState(0).randn(8, 4),
+                        dims=('time', 'x'),
+                        coords={'mode': ('x', [1, 3, 5, 9]),
+                                'mode_1': ('time', range(8))})
+    solver = eofs.xarray.Eof(data)
+    assert solver.eofs(neofs=2).dims == ('mode_2', 'x')
+    assert solver.pcs(npcs=2).dims == ('time', 'mode_2')
+    np.testing.assert_array_equal(solver.eofs().mode, data.mode)
+    np.testing.assert_array_equal(solver.pcs().mode_1, data.mode_1)
+
+
 class XarraySolutionTest(SolutionTest):
     interface = 'xarray'
 
