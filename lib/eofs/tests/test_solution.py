@@ -313,6 +313,20 @@ class TestStandardDask(StandardSolutionTest):
 # Tests for the xarray interface
 
 
+def test_xarray_pcs_aux_coord_on_named_time_axis():
+    xr = pytest.importorskip('xarray')
+    date = np.array(['2000-01-01', '2000-06-01', '2000-12-01'],
+                    dtype='datetime64[ns]')
+    field = xr.DataArray([[0., 3.], [4., 1.], [2., 0.]],
+                         dims=('date', 'station'), coords={'date': date})
+    field = field.assign_coords(season=field.date.dt.season)
+
+    pcs = eofs.xarray.Eof(field).pcs(npcs=1)
+
+    assert pcs.dims == ('date', 'mode')
+    xr.testing.assert_identical(pcs.coords['season'], field.coords['season'])
+
+
 class XarraySolutionTest(SolutionTest):
     interface = 'xarray'
 
