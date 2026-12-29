@@ -173,7 +173,7 @@ class Eof:
                                  attrs={'long_name': 'eof_mode_number'})
         coords = [self._time, pcdim]
         pcs = xr.DataArray(pcs, coords=coords, name='pcs')
-        pcs.coords.update({coord.name: ('time', coord.data)
+        pcs.coords.update({coord.name: (coord.dims, coord.data)
                            for coord in self._time_ndcoords})
         return pcs
 
