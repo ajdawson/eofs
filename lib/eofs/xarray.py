@@ -31,7 +31,9 @@ class Eof:
         """Create an Eof object.
 
         The EOF solution is computed at initialization time. Method
-        calls are used to retrieve computed quantities.
+        calls are used to retrieve computed quantities. The dimension of
+        the computed modes is named `mode`, or `mode_1`, `mode_2`, etc.
+        if needed to avoid input dimension or coordinate names.
 
         **Arguments:**
 
@@ -100,6 +102,13 @@ class Eof:
             raise ValueError('time must be the first dimension, '
                              'consider using the transpose() method')
         self._time = time_coords[0]
+        # Keep the computed modes distinct from input dimensions and
+        # auxiliary coordinates, e.g. when analysing PCs a second time.
+        self._mode_name = 'mode'
+        suffix = 0
+        while self._mode_name in array.dims or self._mode_name in array.coords:
+            suffix += 1
+            self._mode_name = 'mode_{}'.format(suffix)
         # Collect the other dimension coordinates.
         self._coords = [array.coords[dim] for dim in array.dims[1:]]
         # Collect other non-dimension coordinates and store them categorised
@@ -130,6 +139,10 @@ class Eof:
         self._name = array.name
         #: The number of EOFs in the solution.
         self.neofs = self._solver.neofs
+
+    def _mode_coord(self, size):
+        return xr.IndexVariable(self._mode_name, range(size),
+                                attrs={'long_name': 'eof_mode_number'})
 
     def pcs(self, pcscaling=0, npcs=None):
         """Principal component time series (PCs).
@@ -169,8 +182,7 @@ class Eof:
 
         """
         pcs = self._solver.pcs(pcscaling, npcs)
-        pcdim = xr.IndexVariable('mode', range(pcs.shape[1]),
-                                 attrs={'long_name': 'eof_mode_number'})
+        pcdim = self._mode_coord(pcs.shape[1])
         coords = [self._time, pcdim]
         pcs = xr.DataArray(pcs, coords=coords, name='pcs')
         pcs.coords.update({coord.name: ('time', coord.data)
@@ -215,8 +227,7 @@ class Eof:
 
         """
         eofs = self._solver.eofs(eofscaling, neofs)
-        eofdim = xr.IndexVariable('mode', range(eofs.shape[0]),
-                                  attrs={'long_name': 'eof_mode_number'})
+        eofdim = self._mode_coord(eofs.shape[0])
         coords = [eofdim] + self._coords
         long_name = 'empirical_orthogonal_functions'
         eofs = xr.DataArray(eofs, coords=coords, name='eofs',
@@ -262,8 +273,7 @@ class Eof:
 
         """
         eofs = self._solver.eofsAsCorrelation(neofs)
-        eofdim = xr.IndexVariable('mode', range(eofs.shape[0]),
-                                  attrs={'long_name': 'eof_mode_number'})
+        eofdim = self._mode_coord(eofs.shape[0])
         coords = [eofdim] + self._coords
         long_name = 'correlation_between_pcs_and_{!s}'.format(self._name)
         eofs = xr.DataArray(eofs, coords=coords, name='eofs',
@@ -322,8 +332,7 @@ class Eof:
 
         """
         eofs = self._solver.eofsAsCovariance(neofs, pcscaling)
-        eofdim = xr.IndexVariable('mode', range(eofs.shape[0]),
-                                  attrs={'long_name': 'eof_mode_number'})
+        eofdim = self._mode_coord(eofs.shape[0])
         coords = [eofdim] + self._coords
         long_name = 'covariance_between_pcs_and_{!s}'.format(self._name)
         eofs = xr.DataArray(eofs, coords=coords, name='eofs',
@@ -362,8 +371,7 @@ class Eof:
 
         """
         lambdas = self._solver.eigenvalues(neigs=neigs)
-        eofdim = xr.IndexVariable('mode', range(lambdas.shape[0]),
-                                  attrs={'long_name': 'eof_mode_number'})
+        eofdim = self._mode_coord(lambdas.shape[0])
         coords = [eofdim]
         long_name = 'eigenvalues'
         lambdas = xr.DataArray(lambdas, coords=coords, name='eigenvalues',
@@ -404,8 +412,7 @@ class Eof:
 
         """
         vf = self._solver.varianceFraction(neigs=neigs)
-        eofdim = xr.IndexVariable('mode', range(vf.shape[0]),
-                                  attrs={'long_name': 'eof_mode_number'})
+        eofdim = self._mode_coord(vf.shape[0])
         coords = [eofdim]
         long_name = 'variance_fractions'
         vf = xr.DataArray(vf, coords=coords, name='variance_fractions',
@@ -478,8 +485,7 @@ class Eof:
 
         """
         typerrs = self._solver.northTest(neigs=neigs, vfscaled=vfscaled)
-        eofdim = xr.IndexVariable('mode', range(typerrs.shape[0]),
-                                  attrs={'long_name': 'eof_mode_number'})
+        eofdim = self._mode_coord(typerrs.shape[0])
         coords = [eofdim]
         long_name = 'typical_errors'
         typerrs = xr.DataArray(typerrs, coords=coords, name='typical_errors',
@@ -616,15 +622,13 @@ class Eof:
                                         weighted=weighted)
         # Create the PCs DataArray.
         if pcs.ndim == 2:
-            pcdim = xr.IndexVariable('mode', range(pcs.shape[1]),
-                                     attrs={'long_name': 'eof_mode_number'})
+            pcdim = self._mode_coord(pcs.shape[1])
             pcs = xr.DataArray(
                 pcs,
                 coords=[time_coord, pcdim], name='pseudo_pcs',
                 attrs={'long_name': '{}_pseudo_pcs'.format(array_name)})
         else:
-            pcdim = xr.IndexVariable('mode', range(pcs.shape[0]),
-                                     attrs={'long_name': 'eof_mode_number'})
+            pcdim = self._mode_coord(pcs.shape[0])
             pcs = xr.DataArray(
                 pcs,
                 coords=[pcdim], name='pseudo_pcs',
